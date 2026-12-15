@@ -51,7 +51,7 @@ Double-cliquez sur `demarrer.cmd` (ou sur le raccourci du bureau). Le navigateur
 
 1. Choisissez votre PIN : il sera demandé à chaque envoi.
 2. Ouvrez **Profil**, puis **Importer un CV** : l'IA lit votre CV (PDF ou Word) et vous propose vos expériences, que vous validez une à une. Le fichier n'est pas conservé.
-3. Complétez vos critères dans le profil : villes, contrats, salaire minimum, exclusions.
+3. Complétez vos critères dans le profil : votre métier (le titre du CV), villes, contrats, salaire minimum, exclusions.
 4. Copiez le lien d'une annonce, puis **Nouvelle offre** et **Prendre l'annonce copiée**.
 
 Le tableau de bord n'écoute que votre PC (adresse 127.0.0.1) : personne d'autre sur le réseau ne peut l'ouvrir.
@@ -75,8 +75,9 @@ Indeed, LinkedIn, Welcome to the Jungle et Apec bloquent les logiciels : sur ces
 
 - **Aujourd'hui** : les dossiers à valider (sur un radar, les meilleures notes au centre), les relances, les envois.
 - **Offres trouvées** : les annonces de vos métiers, cherchées toutes les 6 heures dans les API officielles d'Adzuna et de Jooble. Les clés sont gratuites (developer.adzuna.com et fr.jooble.org/api/about) ; collez-les dans la page. Réglez-y aussi vos métiers et votre zone (par défaut : Île-de-France).
-- **Entreprises qui recrutent** : La Bonne Boîte (France Travail) liste les entreprises qui devraient embaucher dans les 6 mois, même sans annonce, pour des candidatures spontanées. Demande une clé francetravail.io.
+- **Entreprises qui recrutent** : La Bonne Boîte (France Travail) liste les entreprises qui devraient embaucher dans les 6 mois sur votre métier, même sans annonce, pour des candidatures spontanées. Demande une clé francetravail.io.
 - **Profil** : vos expériences, compétences et critères. Seul ce qui y est écrit peut apparaître dans vos documents.
+  Votre métier règle la note sur 100 (les missions qu'elle compte) et La Bonne Boîte (le code ROME cherché). Job Hunter le reconnaît d'après le titre de votre CV pour une trentaine de métiers courants : aide-soignant, comptable, vendeur, cuisinier, préparateur de commandes, électricien, technicien support, etc. Pour un autre métier, indiquez dans le profil son code ROME (sur sa fiche métier, francetravail.fr) et les missions que vous cherchez.
 - **Atelier** : ce que l'IA écrit en direct, et chaque échange entre les agents (lecteur, stratège, rédacteur, relecteur, coach).
 - **Discuter** : posez vos questions sur vos candidatures. Cette IA lit, mais n'envoie et ne modifie rien.
 
@@ -93,7 +94,6 @@ L'**autopilote** (atelier) prépare seul le dossier des offres notées 50 ou plu
 
 ## Limites connues
 
-- **Métiers** : la note sur 100 et les entreprises de La Bonne Boîte sont réglées pour les métiers de l'informatique (support, exploitation, systèmes et réseaux). Pour un autre métier, la recherche d'offres, les dossiers et les lettres marchent, mais le critère « Missions » de la note compte des mots de l'informatique (`src/jobhunter/analysis.py`) et La Bonne Boîte cherche ces métiers-là (`src/jobhunter/bonneboite.py`).
 - Windows seulement : le presse-papiers et Edge sont pilotés par Windows.
 - L'envoi d'e-mails réels n'est pas fait : il reste simulé.
 

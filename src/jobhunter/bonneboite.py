@@ -14,33 +14,16 @@ from . import db
 SEARCH = "https://api.francetravail.io/partenaire/labonneboite/v2/recherche"
 SCOPE = "api_labonneboitev2 search office"  # la doc ne cite que le premier ; sans « search », la recherche répond 403 Invalid scope
 FICHE = "https://annuaire-entreprises.data.gouv.fr/etablissement/{}"
-# Métiers cherchés (codes ROME, libellés tels que France Travail les résout) : support, exploitation, administration.
-METIERS = {"I1401": "technicien de maintenance informatique", "M1810": "technicien d'exploitation informatique",
-           "M1801": "administrateur systèmes", "M1802": "expert systèmes et réseaux"}
-# Poste demandé dans la candidature spontanée : un junior ne se présente pas comme « expert » ou « administrateur ».
-CANDIDATURE = {"I1401": "technicien de maintenance informatique", "M1810": "technicien d'exploitation informatique",
-               "M1801": "technicien systèmes", "M1802": "technicien systèmes et réseaux"}
-# Missions habituelles de chaque métier, pour la candidature spontanée : elles décrivent le métier visé, jamais un besoin
-# de l'entreprise (qui n'a publié aucune annonce).
-MISSIONS = {
-    "I1401": ["Assister et dépanner les utilisateurs", "Installer et configurer des postes de travail",
-              "Diagnostiquer les pannes des postes et des périphériques", "Suivre les incidents jusqu'à leur résolution",
-              "Tenir à jour l'inventaire du parc informatique"],
-    "M1810": ["Surveiller le fonctionnement des serveurs et des réseaux", "Traiter les incidents d'exploitation",
-              "Appliquer les procédures d'exploitation", "Assister les utilisateurs", "Rédiger la documentation technique"],
-    "M1801": ["Administrer les serveurs et les comptes utilisateurs", "Gérer les droits d'accès",
-              "Superviser le système d'information", "Appliquer les règles de sécurité", "Documenter les procédures"],
-    "M1802": ["Configurer les équipements réseau", "Analyser les incidents réseau et systèmes",
-              "Mettre en place des règles de sécurité", "Superviser le réseau", "Documenter l'architecture technique"],
-}
+# Les métiers cherchés (codes ROME), le poste demandé et les missions habituelles de chaque métier viennent du profil
+# de la personne : voir metiers.py.
 STATUTS = {"nouvelle": "Nouvelle", "a_contacter": "À contacter", "contactee": "Contactée", "ecartee": "Écartée"}
 PAGE = 100
 
 
-def fetch(token: str, depts: list[str], lieu: str, timeout) -> list[dict]:
-    """Entreprises à potentiel d'embauche pour chaque métier, dans les départements donnés (ou le lieu libre)."""
+def fetch(token: str, romes: list[str], depts: list[str], lieu: str, timeout) -> list[dict]:
+    """Entreprises à potentiel d'embauche pour chaque métier (code ROME), dans les départements donnés (ou le lieu libre)."""
     found = []
-    for rome in METIERS:
+    for rome in romes:
         params: dict = {"rome": rome, "page": 1, "page_size": PAGE}
         if depts:
             params["department_number"] = depts  # httpx répète le paramètre : department_number=75&department_number=92…

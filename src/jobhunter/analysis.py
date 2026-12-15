@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from . import llm
+from . import llm, metiers
 from .text import facts_text, has, norm, skill_known
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
@@ -22,7 +22,7 @@ class Offer(BaseModel):
     teletravail: Literal["non", "partiel", "total", "inconnu"]
     salaire_annuel_min: int | None = Field(description="euros bruts par an, null si non indiqué")
     experience_min_annees: float | None = Field(description="null si non indiquée, 0 si débutant accepté")
-    diplome_min: Literal["aucun", "bac", "bac+2", "bac+3", "bac+5", "inconnu"]
+    diplome_min: Literal["aucun", "cap", "bac", "bac+2", "bac+3", "bac+5", "inconnu"] = Field(description="cap : CAP ou BEP")
     competences: list[str] = Field(max_length=25, description="compétences techniques demandées, courtes")
     missions: list[str] = Field(max_length=15)
     formation_proposee: bool = Field(description="l'offre promet formation ou montée en compétences")
@@ -85,6 +85,8 @@ def _fix_from_text(n: str, o: Offer) -> None:
         o.diplome_min = f"bac+{min(levels)}"
     elif re.search(r"\b(bts|dut|deust)\b", n):
         o.diplome_min = "bac+2"
+    elif re.search(r"\b(cap|bep)\b", n) and o.diplome_min in ("aucun", "inconnu"):
+        o.diplome_min = "cap"
     if "teletravail" in n or "remote" in n:
         if re.search(r"(pas de|sans|aucun) teletravail|teletravail (non|impossible)", n):
             o.teletravail = "non"
@@ -126,15 +128,9 @@ def find_duplicate(key: str, raw: str, others: list[dict]) -> str | None:
     return None
 
 
-MISSIONS = ["support", "n1", "n2", "niveau 1", "niveau 2", "helpdesk", "supervision", "deploiement",
-            "incident", "ticket", "reseau", "systeme", "administration", "maintenance", "poste de travail",
-            "postes de travail", "installation", "infrastructure", "noc", "utilisateurs"]
-CYBER = ["cybersecurite", "securite informatique", "securite des systemes", "soc", "siem", "edr", "pare-feu",
-         "firewall", "vulnerabilites", "iso 27001", "durcissement"]
-ACCENTS = {"deploiement": "déploiement", "reseau": "réseau", "systeme": "système", "n1": "N1", "n2": "N2", "noc": "NOC", "soc": "SOC",
-           "siem": "SIEM", "edr": "EDR", "cybersecurite": "cybersécurité", "securite informatique": "sécurité informatique",
-           "securite des systemes": "sécurité des systèmes", "vulnerabilites": "vulnérabilités", "iso 27001": "ISO 27001"}
-LEVEL = {"aucun": 0, "bac": 0, "bac+2": 2, "bac+3": 3, "bac+5": 5}
+# Diplôme : « bac » et au-dessus comme avant ; CAP ou BEP un cran en dessous, aucun diplôme encore un cran plus bas.
+LEVEL = {"aucun": -2, "cap": -1, "cap/bep": -1, "bac": 0, "bac+2": 2, "bac+3": 3, "bac+5": 5}
+SHOWN = {"cap": "CAP ou BEP"}
 
 
 IDF_CODE = re.compile(r"\b(?:75|77|78|91|92|93|94|95)\d{3}\b|\((?:75|77|78|9[1-5])\)")
@@ -160,13 +156,17 @@ def split(s: str) -> list[str]:
 def score(raw: str, o: Offer, facts: list[dict], ident: dict) -> dict:
     """Score sur 100, reproductible. Une information absente vaut la moitié des points."""
     n, profile = norm(raw), facts_text(facts)
+    job = metiers.resolve(ident, facts)  # missions et projet visés : ceux du profil, sinon ceux du métier reconnu
     lines: list[dict] = []
 
     def add(name, weight, ratio, why):
         lines.append({"critere": name, "poids": weight, "points": round(weight * ratio, 1), "raison": why})
 
-    hits = [m for m in MISSIONS if has(m, n)]
-    add("Missions", 20, min(len(hits) / 5, 1), ", ".join(ACCENTS.get(h, h) for h in hits[:8]) or "aucune mission cible reconnue")
+    if job.missions:
+        hits = metiers.cites(job.missions, n)
+        add("Missions", 20, min(len(hits) / min(5, len(job.missions)), 1), ", ".join(hits[:8]) or "aucune mission cible reconnue")
+    else:
+        add("Missions", 20, .5, "missions visées inconnues : indiquez votre métier ou vos missions dans le profil")
     ok = [c for c in o.competences if skill_known(c, profile)]
     ko = [c for c in o.competences if c not in ok]
     add("Compétences techniques", 20, len(ok) / len(o.competences) if o.competences else .5,
@@ -176,7 +176,7 @@ def score(raw: str, o: Offer, facts: list[dict], ident: dict) -> dict:
         "non indiquée" if x is None else "débutant accepté" if x == 0 else f"{x:g} an{'s' if x >= 2 else ''} demandé{'s' if x >= 2 else ''}")
     mine, want = LEVEL.get(norm(ident["diplome"]).replace(" ", "")), LEVEL.get(o.diplome_min)
     add("Diplôme", 10, .5 if mine is None or want is None else 1 if mine >= want else .5 if want - mine == 1 else 0,
-        f"demandé : {o.diplome_min} ; profil : {ident['diplome'] or 'non renseigné'}")
+        f"demandé : {SHOWN.get(o.diplome_min, o.diplome_min)} ; profil : {ident['diplome'] or 'non renseigné'}")
     wanted = [norm(c) for c in split(ident["contrats"])]
     add("Contrat", 10, .5 if o.contrat == "inconnu" or not wanted else float(norm(o.contrat) in wanted), o.contrat)
     cities = [norm(c) for c in split(ident["villes_ok"])]
@@ -192,8 +192,11 @@ def score(raw: str, o: Offer, facts: list[dict], ident: dict) -> dict:
     s = o.salaire_annuel_min
     add("Salaire", 5, .5 if s is None or not floor else float(s >= floor), "non indiqué" if s is None else f"{s} €/an")
     add("Formation", 5, 1 if o.formation_proposee else .5, "proposée" if o.formation_proposee else "non mentionnée")
-    cy = [c for c in CYBER if has(c, n)]
-    add("Projet cybersécurité", 5, min(len(cy) / 2, 1), ", ".join(ACCENTS.get(c, c) for c in cy) or "aucun lien explicite")
+    if job.projet:
+        cy = metiers.cites(job.projet, n)
+        add(job.projet_nom, 5, min(len(cy) / min(2, len(job.projet)), 1), ", ".join(cy) or "aucun lien explicite")
+    else:
+        add(job.projet_nom, 5, .5, "aucun projet indiqué dans le profil")
 
     blocking = []
     if floor and s is not None and s < floor:

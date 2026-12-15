@@ -117,7 +117,7 @@ def test_api_offres_non_abonnee_le_dit(monkeypatch):
     # Sans l'API des offres (réservée aux organismes), la clé sert à La Bonne Boîte : pas d'erreur côté offres…
     assert recherche.francetravail({"id": "PAR_x", "cle": "y"}, ["Technicien"], "idf", 7) == []
     try:  # … mais sans La Bonne Boîte non plus, on dit quoi faire
-        recherche.companies({"id": "PAR_x", "cle": "y"}, "idf")
+        recherche.companies({"id": "PAR_x", "cle": "y"}, "idf", ("I1401",))
     except ValueError as e:
         assert "La Bonne Boîte" in str(e) and "francetravail.io" in str(e)
     else:

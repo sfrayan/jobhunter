@@ -17,7 +17,7 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 
-from . import bonneboite, config, db
+from . import bonneboite, config, db, metiers
 from .text import STOP, facts_text, norm, tech_terms
 
 SOURCES = {"adzuna": "Adzuna", "jooble": "Jooble", "francetravail": "France Travail (La Bonne Boîte)"}
@@ -160,8 +160,9 @@ def adzuna(key: dict, mots: list[str], lieu: str, depuis: int) -> list[dict]:
     return found
 
 
-def jooble(key: dict, mots: list[str], lieu: str, depuis: int) -> list[dict]:
-    """Un appel par métier : 4 métiers toutes les 6 heures, loin de la limite de 100 appels par jour."""
+def jooble(key: dict, mots: list[str], lieu: str, depuis: int, job: metiers.Metier | None = None) -> list[dict]:
+    """Un appel par métier : 4 métiers toutes les 6 heures, loin de la limite de 100 appels par jour. `job` : le métier de la
+    personne, pour écarter les annonces hors sujet."""
     # Jooble ne connaît pas « Île-de-France » (il renvoie alors toute la France) : Paris et 40 km autour.
     place = {"location": "Paris", "radius": "40"} if lieu == "idf" else {"location": lieu}
     since = datetime.now(timezone.utc) - timedelta(days=depuis)
@@ -176,7 +177,7 @@ def jooble(key: dict, mots: list[str], lieu: str, depuis: int) -> list[dict]:
             raise ValueError("Jooble : limite de 100 recherches par jour atteinte, nouvel essai plus tard.")
         r.raise_for_status()
         for o in r.json().get("jobs", []):
-            if not on_topic(o.get("title", ""), o.get("snippet", ""), mot):
+            if not on_topic(o.get("title", ""), o.get("snippet", ""), mot, job):
                 continue
             try:
                 if datetime.fromisoformat(o.get("updated", "")[:19]).replace(tzinfo=timezone.utc) < since:
@@ -191,8 +192,12 @@ def jooble(key: dict, mots: list[str], lieu: str, depuis: int) -> list[dict]:
     return found
 
 
-def companies(key: dict, lieu: str) -> int:
-    """La Bonne Boîte : entreprises qui devraient recruter, pour les candidatures spontanées. Renvoie le nombre de nouvelles."""
+def companies(key: dict, lieu: str, romes: tuple[str, ...]) -> int:
+    """La Bonne Boîte : entreprises qui devraient recruter dans les métiers de la personne (codes ROME de son profil), pour
+    les candidatures spontanées. Renvoie le nombre de nouvelles."""
+    if not romes:
+        raise ValueError("aucun métier à chercher. Dans votre profil, indiquez le titre de votre CV (votre métier) ou le code "
+                         "ROME de votre métier.")
     try:
         token = _ft_token(key, bonneboite.SCOPE)
     except NoScope:
@@ -200,7 +205,7 @@ def companies(key: dict, lieu: str) -> int:
                          "sur francetravail.io (elle est publique, l'accès est immédiat), puis relancez la recherche.") from None
     depts = IDF if lieu == "idf" else re.findall(r"\b\d{2,3}\b", lieu)[:10]
     try:
-        items = bonneboite.fetch(token, depts, "" if depts else lieu, TIMEOUT)
+        items = bonneboite.fetch(token, list(romes), depts, "" if depts else lieu, TIMEOUT)
     except httpx.HTTPStatusError as e:
         if e.response.status_code in (401, 403):
             raise ValueError("France Travail refuse l'accès à La Bonne Boîte. Vérifiez que l'API est bien ajoutée à votre "
@@ -214,11 +219,17 @@ def _words(text: str) -> set[str]:
     return {w.rstrip("sx") for w in re.findall(r"[a-z0-9]+", norm(text)) if w not in STOP and len(w) > 1}
 
 
-def on_topic(title: str, snippet: str, mot: str) -> bool:
+def on_topic(title: str, snippet: str, mot: str, job: metiers.Metier | None = None) -> bool:
     """Jooble rapproche les mots très largement (« Technicien de maintenance informatique » ramène de la maintenance
-    industrielle) : on garde le titre qui contient tous les mots du métier cherché, ou une annonce qui cite des outils
-    informatiques."""
-    return _words(mot) <= _words(_plain(title)) or bool(tech_terms(_plain(title + " " + snippet)))
+    industrielle) : on garde le titre qui contient tous les mots du métier cherché, ou une annonce qui parle du métier de la
+    personne. Pour l'informatique (et sans métier donné), elle cite des outils informatiques ; sinon, au moins deux missions
+    du métier."""
+    if _words(mot) <= _words(_plain(title)):
+        return True
+    text = _plain(title + " " + snippet)
+    if job is None or job.informatique:
+        return bool(tech_terms(text))
+    return len(metiers.cites(job.missions, norm(text))) >= 2
 
 
 def _plain(s: str) -> str:
@@ -251,19 +262,21 @@ def run() -> dict:
         return {"deja": True}
     try:
         with db.connect() as con:
-            s, ident, profile = settings(con), db.identity(con), tech_terms(facts_text(db.facts(con)))
+            s, ident, facts = settings(con), db.identity(con), db.facts(con)
             db.put_setting(con, "recherche_etat", {**state(con), "en_cours": True})
+        profile, job = tech_terms(facts_text(facts)), metiers.resolve(ident, facts)
         k, items, errors = keys(), [], []
         for source, fetch in FETCHERS.items():
             if source in k:
                 try:
-                    items += fetch(k[source], s["mots"], s["lieu"], s["depuis"])
+                    more = {"job": job} if source == "jooble" else {}
+                    items += fetch(k[source], s["mots"], s["lieu"], s["depuis"], **more)
                 except (httpx.HTTPError, ValueError, KeyError) as e:
                     errors.append(f"{SOURCES[source]} : {e if isinstance(e, ValueError) else 'ne répond pas, nouvel essai plus tard.'}")
         firms = 0
         if "francetravail" in k:
             try:
-                firms = companies(k["francetravail"], s["lieu"])
+                firms = companies(k["francetravail"], s["lieu"], job.romes)
             except (httpx.HTTPError, ValueError, KeyError) as e:
                 errors.append(f"La Bonne Boîte : {e if isinstance(e, ValueError) else 'ne répond pas, nouvel essai plus tard.'}")
         new = 0

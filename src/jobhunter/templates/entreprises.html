@@ -1,6 +1,7 @@
 {% extends "base.html" %}{% block titre %}Entreprises qui recrutent{% endblock %}{% block corps %}
 <header class="tete-recherche"><div><h1>Entreprises qui recrutent</h1>
-<p class="soft">Selon La Bonne Boîte (France Travail), ces entreprises devraient embaucher dans les 6 mois sur vos métiers, même sans annonce publiée. Une bonne cible pour une candidature spontanée.</p></div></header>
+<p class="soft">Selon La Bonne Boîte (France Travail), ces entreprises devraient embaucher dans les 6 mois sur vos métiers, même sans annonce publiée. Une bonne cible pour une candidature spontanée.</p>
+<p class="soft">{% if cherches %}Métier{{ "s" if cherches | length > 1 }} cherché{{ "s" if cherches | length > 1 }} : {% for code, nom in cherches %}{{ nom or "code" }} ({{ code }}){{ ", " if not loop.last }}{% endfor %}.{% else %}Aucun métier à chercher : indiquez le titre de votre CV ou le code ROME de votre métier.{% endif %} <a href="/profil">À régler dans votre profil</a>.</p></div></header>
 {% if not cle %}<section class="panneau"><h2>Pour remplir cette liste</h2>
 <ol class="etapes"><li>Sur francetravail.io, connectez-vous et ouvrez votre application (ou créez-en une).</li>
 <li>Ajoutez-lui l'API « La Bonne Boîte » : elle est publique, l'accès est immédiat.</li>

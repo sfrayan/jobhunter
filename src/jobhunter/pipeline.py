@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from . import analysis, ats, atelier, bonneboite, lecture, config, cvimport, db, discussion, documents, equipe, llm, qc, recherche, sauvegarde
+from . import analysis, ats, atelier, bonneboite, lecture, config, cvimport, db, discussion, documents, equipe, llm, metiers, qc, recherche, sauvegarde
 from .text import facts_text, norm, skill_known
 
 worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="llm")  # un seul appel LLM à la fois
@@ -231,13 +231,15 @@ def spontaneous(siret: str) -> str:
             row = con.execute("SELECT id FROM applications WHERE offer_id=?", (e["offer_id"],)).fetchone()
             if row:
                 return row["id"]
-    metier = bonneboite.CANDIDATURE.get(e["rome"], "technicien support informatique")
+        ident = db.identity(con)
+    metier = metiers.poste(e["rome"], ident)  # le poste du métier cherché, sinon le titre du CV
     title = f"Candidature spontanée : {metier}"
-    missions = bonneboite.MISSIONS.get(e["rome"], bonneboite.MISSIONS["I1401"])
+    missions = list(metiers.missions_of(e["rome"]))  # aucune pour un métier hors catalogue : rien n'est inventé
     raw = "\n".join([title, f"Entreprise : {e['nom']}", f"Secteur : {e['secteur']}" if e["secteur"] else "",
                       f"Lieu : {e['ville']} {e['cp']}".strip(), f"Effectif : {e['effectif']}" if e["effectif"] else "",
                       "Aucune annonce publiée : La Bonne Boîte (France Travail) estime que l'entreprise devrait recruter "
-                      "dans les 6 mois sur ce métier.", "Missions habituelles du métier :", *("- " + m for m in missions)])
+                      "dans les 6 mois sur ce métier.", *(["Missions habituelles du métier :"] if missions else []),
+                      *("- " + m for m in missions)])
     offer = analysis.Offer(intitule=title, entreprise=e["nom"], ville=e["ville"], contrat="inconnu", teletravail="inconnu",
                            salaire_annuel_min=None, experience_min_annees=None, diplome_min="inconnu", competences=[],
                            missions=missions, formation_proposee=False)

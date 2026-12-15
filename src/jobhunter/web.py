@@ -18,7 +18,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.datastructures import FormData
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import analysis, approval, ats, atelier, bonneboite, lecture, config, cvimport, db, discussion, documents, llm, pipeline, postuler, presse, recherche, sauvegarde, sender
+from . import analysis, approval, ats, atelier, bonneboite, lecture, config, cvimport, db, discussion, documents, llm, metiers, pipeline, postuler, presse, recherche, sauvegarde, sender
 from .text import norm
 
 HERE = Path(__file__).parent
@@ -314,10 +314,13 @@ def companies_page(request: Request, statut: str = "", s: dict = Depends(session
             "SELECT e.*, a.id app_id FROM entreprises e LEFT JOIN applications a ON a.offer_id=e.offer_id "
             f"WHERE e.statut IN ({','.join('?' * len(shown))}) "
             "ORDER BY e.statut='a_contacter' DESC, e.fort DESC, e.potentiel DESC, e.nom LIMIT 300", shown)]
+        job = metiers.resolve(db.identity(con), db.facts(con))
     count[""] = count.get("nouvelle", 0) + count.get("a_contacter", 0)
+    names = {r: metiers.label(r, job) for r in {*job.romes, *(e["rome"] for e in rows)}}
     filtres = [("", "À traiter"), *((k, v) for k, v in bonneboite.STATUTS.items() if k != "nouvelle")]
     return page(request, "entreprises.html", s, rows=rows, statut=statut, compte=count, filtres=filtres, statuts=bonneboite.STATUTS,
-                metiers={k: documents.of_title(v) for k, v in bonneboite.METIERS.items()}, fiche=bonneboite.FICHE, cle="francetravail" in recherche.keys())
+                metiers={k: documents.of_title(v) for k, v in names.items() if v}, cherches=[(r, names[r]) for r in job.romes],
+                fiche=bonneboite.FICHE, cle="francetravail" in recherche.keys())
 
 
 @app.post("/entreprises/{siret}/candidature")
@@ -755,16 +758,23 @@ def validate(app_id: str, f: FormData = Depends(form)):
 @app.get("/profil")
 def profile_page(request: Request, s: dict = Depends(session)):
     with db.connect() as con:
-        return page(request, "profil.html", s, ident=db.identity(con), faits=db.facts(con), propositions=db.proposals(con))
+        ident, facts = db.identity(con), db.facts(con)
+        return page(request, "profil.html", s, ident=ident, faits=facts, propositions=db.proposals(con),
+                    metier=metiers.summary(metiers.resolve(ident, facts)), catalogue=sorted({f.demande for f in metiers.CATALOGUE}))
 
 
 @app.post("/profil")
 def save_profile(f: FormData = Depends(form)):
     with db.connect() as con:
+        old = db.identity(con)
         new = {k: " ".join(str(f.get(k, "")).split())[:500] for k in db.IDENTITY_DEFAULT}
         db.put_setting(con, "identite", new)
         db.log(con, "humain", "profil", "identite", champs=[k for k, v in new.items() if v])
-    return go("/profil", "Profil enregistré.")
+        criteria = [k for k in new if k not in ("nom", "email", "telephone", "ville") and new[k] != old[k]]
+        if criteria:  # métier, diplôme, villes… : les notes des offres déjà lues suivent, sans relire les annonces
+            for r in con.execute("SELECT id FROM offers WHERE extracted IS NOT NULL").fetchall():
+                pipeline.rescore(con, r["id"])
+    return go("/profil", "Profil enregistré." + (" Les notes des offres sont recalculées." if criteria else ""))
 
 
 def updated(redone: list[str]) -> str:

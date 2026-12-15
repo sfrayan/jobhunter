@@ -156,9 +156,10 @@ def put_setting(con, key: str, value) -> None:
                 (key, json.dumps(value, ensure_ascii=False)))
 
 
+# missions, projet, rome : réglages du métier (voir metiers.py) ; vides, ils sont déduits du titre du CV.
 IDENTITY_DEFAULT = {"nom": "", "email": "", "telephone": "", "ville": "", "titre": "",
                     "permis_b": "", "salaire_min": "", "contrats": "CDI, CDD, alternance, POEI",
-                    "villes_ok": "", "diplome": "", "exclusions": ""}
+                    "villes_ok": "", "diplome": "", "exclusions": "", "missions": "", "projet": "", "rome": ""}
 
 
 def identity(con) -> dict:
