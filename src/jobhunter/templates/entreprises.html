@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% block titre %}Entreprises qui recrutent{% endblock %}{% block corps %}
+<header class="tete-recherche"><div><h1>Entreprises qui recrutent</h1>
+<p class="soft">Selon La Bonne Boîte (France Travail), ces entreprises devraient embaucher dans les 6 mois sur vos métiers, même sans annonce publiée. Une bonne cible pour une candidature spontanée.</p></div></header>
+{% if not cle %}<section class="panneau"><h2>Pour remplir cette liste</h2>
+<ol class="etapes"><li>Sur francetravail.io, connectez-vous et ouvrez votre application (ou créez-en une).</li>
+<li>Ajoutez-lui l'API « La Bonne Boîte » : elle est publique, l'accès est immédiat.</li>
+<li>Dans <a href="/recherche">Offres trouvées</a>, « Réglages et clés », collez l'identifiant client et la clé secrète de cette application sur la ligne France Travail.</li></ol></section>
+{% else %}
+<nav class="filtres">{% for code, nom in filtres %}<a href="/entreprises{{ '?statut=' ~ code if code }}" class="{{ 'actif' if code == statut }}">{{ nom }} ({{ compte.get(code, 0) }})</a>{% endfor %}</nav>
+{% if rows %}<ul class="trouvees">{% for e in rows %}<li class="{{ 'faite' if e.statut in ('contactee', 'ecartee') }}">
+<div class="corps-offre"><a class="titre-offre" href="{{ fiche.format(e.siret) }}" target="_blank" rel="noopener noreferrer">{{ e.nom }}{% if e.enseigne and e.enseigne != e.nom %} ({{ e.enseigne }}){% endif %}</a>
+<p>{{ [e.secteur, e.ville ~ (" " ~ e.cp if e.cp else ""), e.effectif] | select | join(", ") }}</p>
+<p class="soft"><span class="pertinence"><meter class="niveau" min="0" max="100" value="{{ e.potentiel }}" aria-hidden="true"></meter>{% if e.fort %}Fort potentiel d'embauche{% else %}Potentiel d'embauche {{ "%.0f" | format(e.potentiel) }} sur 100{% endif %}</span> pour un poste {{ metiers.get(e.rome, "de " ~ e.rome) }}.{% if e.statut != "nouvelle" %} {{ statuts[e.statut] }}.{% endif %}</p></div>
+<div class="gestes">{% if e.app_id %}<a class="etat ok" href="/dossiers/{{ e.app_id }}">Dossier préparé</a>
+{% else %}<form method="post" action="/entreprises/{{ e.siret }}/candidature"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="main">Préparer une candidature</button></form>{% endif %}
+{% for code, nom in [("a_contacter", "À contacter"), ("contactee", "Contactée"), ("ecartee", "Écarter")] if code != e.statut %}
+<form method="post" action="/entreprises/{{ e.siret }}/statut"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="statut" value="{{ code }}"><input type="hidden" name="retour" value="{{ statut }}"><button class="lien">{{ nom }}</button></form>{% endfor %}</div></li>{% endfor %}</ul>
+{% else %}<p class="vide">{{ "Aucune entreprise ici pour le moment. La liste se remplit à chaque recherche, toutes les 6 heures." if not statut else "Aucune entreprise dans cette liste." }}</p>{% endif %}
+<p class="aide">Le nom ouvre la fiche publique de l'entreprise (annuaire-entreprises.data.gouv.fr) : adresse, dirigeants, parfois le site web. La Bonne Boîte ne donne ni e-mail ni téléphone : cherchez le contact sur le site de l'entreprise ou sur LinkedIn, puis contactez-la vous-même. « Préparer une candidature » fait écrire par l'IA un CV et une lettre de candidature spontanée, à partir de votre profil et du seul secteur de l'entreprise : rien n'est inventé sur elle. Vous relisez et validez, comme pour une annonce. Job Hunter n'envoie rien sans vous.</p>
+{% endif %}{% endblock %}

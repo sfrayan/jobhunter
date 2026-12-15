@@ -1,0 +1,51 @@
+{% extends "base.html" %}{% block titre %}Aujourd'hui{% endblock %}{% block tete %}<script src="/static/radar.js" defer></script>{% endblock %}{% block corps %}{% from "_icones.html" import ic %}
+{% macro lieu(x) %}{{ x.entreprise or "Entreprise non indiquée" }}, {{ x.ville or "ville non indiquée" }}{% endmacro %}
+{% macro carte(r) %}<li><a class="carte" href="{{ '/dossiers/' ~ r.app_id if r.state else '/offres/' ~ r.id }}">
+<span class="carte-haut">{% if r.score is not none %}<span class="note"><b>{{ r.score }}</b><meter class="niveau" min="0" max="100" value="{{ r.score }}" aria-hidden="true"></meter></span>{% else %}<span class="note vide"><b>…</b></span>{% endif %}
+{% if r.state != "a_valider" %}<span class="etat {{ tones.get(r.state, 'ko' if r.status == 'erreur' else '') }}">{% if r.state %}{{ states[r.state] }}{% elif r.status == "analyse" %}Analyse en cours{% elif r.status == "erreur" %}Erreur{% else %}Analysée{% endif %}</span>{% endif %}</span>
+<strong {% if r.app_id %}data-vt="{{ r.app_id }}"{% endif %}>{{ titre_net(r.x.intitule) if r.x else r.raw_text[:70] ~ "…" }}</strong>
+<span class="soft">{{ lieu(r.x) if r.x else "Annonce en lecture" }}</span><span class="source">{{ r.source }}{{ ", doublon" if r.duplicate_of }}</span></a></li>{% endmacro %}
+{% set top = todo[0] if todo else none %}
+
+<section class="ciel" aria-labelledby="titre-jour">
+<div class="ciel-texte">
+<p class="date"><span class="direct-point" aria-hidden="true"></span>{{ aujourdhui }}</p>
+<h1 id="titre-jour" class="geant">{% if todo %}<span class="chiffre" data-compte="{{ todo | length }}">{{ todo | length }}</span> dossier{{ "s" if todo | length > 1 }} à valider{% else %}Rien à valider{% endif %}</h1>
+{% if top %}<p class="chapo">Le plus prometteur : <strong>{{ titre_net(top.x.intitule) }}</strong>, {{ lieu(top.x) }}.{% if top.score is not none %} {{ top.score }} sur 100, {{ top.source }}.{% endif %}</p>
+<div class="boutons"><a class="bouton braise grand" href="/dossiers/{{ top.app_id }}">{{ ic("cible") }}{{ "Terminer la candidature" if top.state == "a_terminer" else "Relire et valider" }}</a><a class="bouton verre grand" href="#nouvelle" data-ouvre="nouvelle">{{ ic("plus") }}Ajouter une offre</a></div>
+{% else %}<p class="chapo">{{ "Tout est validé." if offres else "Copiez le lien d'une annonce : l'IA la lit, la note sur 100 et prépare votre CV et votre lettre." }} Prenez une nouvelle annonce ou triez les <a href="/recherche">offres trouvées</a>.</p>
+<div class="boutons"><a class="bouton braise grand" href="#nouvelle" data-ouvre="nouvelle">{{ ic("plus") }}Ajouter une offre</a><a class="bouton verre grand" href="/recherche">{{ ic("trouvees") }}Offres trouvées</a></div>{% endif %}
+</div>
+<div class="radar" id="radar"><canvas aria-hidden="true"></canvas>
+<ul class="cibles" aria-label="Dossiers à valider, placés par note">{% for r in todo %}<li><a href="/dossiers/{{ r.app_id }}" data-score="{{ r.score or 0 }}" data-id="{{ r.app_id }}" class="{{ 'meilleure' if loop.first }}"><span class="bulle"><b>{{ r.score if r.score is not none else "…" }}</b> {{ titre_net(r.x.intitule) }}<span>{{ r.x.entreprise or "Entreprise non indiquée" }}</span></span></a></li>{% endfor %}</ul>
+<p class="legende">{% if todo %}Au centre, les meilleures notes.{% else %}Aucune cible pour l'instant.{% endif %}</p></div>
+</section>
+
+<dl class="tuiles">
+<div class="tuile braise"><dt>À valider</dt><dd data-compte="{{ todo | length }}">{{ todo | length }}</dd><a href="#a-valider">Voir la file</a></div>
+<div class="tuile vert"><dt>Envoyée{{ "s" if postulees > 1 }}</dt><dd data-compte="{{ postulees }}">{{ postulees }}</dd><a href="#envoyees">Voir les envois</a></div>
+<div class="tuile violet"><dt>Entretien{{ "s" if entretiens > 1 }}</dt><dd data-compte="{{ entretiens }}">{{ entretiens }}</dd><span>{{ "Bravo." if entretiens else "Ça viendra." }}</span></div>
+<div class="tuile cyan"><dt>Offres trouvées à trier</dt><dd data-compte="{{ menu.trouvees }}">{{ menu.trouvees }}</dd><a href="/recherche">Trier les offres</a></div>
+</dl>
+
+{% if not n_facts %}<div class="avis warn">Votre profil est vide. <a href="/profil">Ajoutez vos expériences et compétences</a> avant de préparer un dossier : rien d'autre ne pourra être écrit dans vos documents.</div>{% endif %}
+{% if n_props %}<div class="avis">L'IA propose {{ n_props }} compétence{{ "s" if n_props > 1 }} tirée{{ "s" if n_props > 1 }} de votre parcours. <a href="/profil#a-confirmer">Confirmez celles qui sont vraies</a> : d'ici là, elles ne vont ni dans le CV ni dans la lettre.</div>{% endif %}
+
+<section class="suivi" aria-labelledby="titre-suivi"><div class="suivi-tete"><h2 id="titre-suivi">Vos candidatures</h2><p class="soft">De la décision à la réponse, chaque colonne est une étape.</p></div>
+<div class="pistes">
+<div class="piste braise" id="a-valider"><h3>À valider <span class="nb">{{ todo | length }}</span></h3>{% if todo %}<ol class="cartes">{% for r in todo %}{{ carte(r) }}{% endfor %}</ol>{% else %}<p class="vide">Rien à décider.</p>{% endif %}</div>
+<div class="piste ambre" id="relances"><h3>À relancer <span class="nb">{{ relances | length }}</span></h3>{% if relances %}<ol class="cartes">{% for r in relances %}<li><a class="carte relance" href="/dossiers/{{ r.app_id }}"><strong>Sans nouvelles de {{ r.x.entreprise or titre_net(r.x.intitule) }}</strong><span class="soft">Le message de relance est prêt</span></a></li>{% endfor %}</ol>{% else %}<p class="vide">Personne à relancer.</p>{% endif %}</div>
+<div class="piste vert" id="envoyees"><h3>Envoyées <span class="nb">{{ envoyees | length }}</span></h3>{% if envoyees %}<ol class="cartes">{% for r in envoyees %}{{ carte(r) }}{% endfor %}</ol>{% else %}<p class="vide">Aucun envoi encore.</p>{% endif %}</div>
+<div class="piste" id="offres"><h3>{{ "Autres offres" if todo or envoyees else "Offres" }} <span class="nb">{{ autres | length }}</span></h3>{% if autres %}<ol class="cartes">{% for r in autres %}{{ carte(r) }}{% endfor %}</ol>{% else %}<p class="vide">Rien d'autre.</p>{% endif %}</div>
+</div></section>
+
+<div class="voile" data-ferme="nouvelle"></div>
+<aside class="tiroir {{ 'ouvert' if lien }}" id="nouvelle" aria-labelledby="titre-nouvelle" tabindex="-1">
+<div class="tiroir-tete"><h2 id="titre-nouvelle">Nouvelle offre</h2><a class="rond" href="#" data-ferme="nouvelle" aria-label="Fermer">{{ ic("fermer") }}</a></div>
+<form method="post" action="/offres/presse" id="presse"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="lien" value="{{ lien }}">
+{% if lien %}<p><strong>{{ site }} bloque les logiciels.</strong> Faites lire l'annonce par votre navigateur :</p><ol class="etapes"><li><a href="{{ lien }}" target="_blank" rel="noopener noreferrer">Ouvrez l'annonce</a></li><li>Cliquez sur votre favori « Envoyer à Job Hunter » (<a href="/bouton">l'installer</a>)</li></ol><p class="aide">Sans le bouton : sur la page, Ctrl+A puis Ctrl+C, et revenez cliquer ici :</p>
+{% else %}<ol class="etapes"><li>Copiez le lien de l'annonce dans votre navigateur.</li><li>Cliquez ci-dessous : l'IA ouvre la page, la lit, la note et prépare le CV et la lettre.</li></ol>{% endif %}<button class="aurore large grand">{{ ic("plus") }}Prendre l'annonce copiée</button><p class="aide apres">{% if lien %}<a href="/">Oublier ce lien</a>{% else %}Sur Indeed, LinkedIn, Welcome to the Jungle et Apec, qui bloquent les logiciels, utilisez le <a href="/bouton">bouton « Envoyer à Job Hunter »</a>.{% endif %}</p></form>
+<details class="panneau"><summary>Coller l'annonce à la main</summary><form method="post" action="/offres" id="main-offre"><input type="hidden" name="csrf" value="{{ csrf }}">
+<label>Texte complet de l'annonce<textarea name="texte" rows="9" placeholder="Vide : l'IA lit la page du lien ci-dessous. Obligatoire pour LinkedIn, Indeed, Welcome to the Jungle et Apec."></textarea></label>
+<label>Lien de l'annonce<input type="text" name="url" value="{{ lien }}" placeholder="https://" inputmode="url"></label><p class="aide">Sans lien, Job Hunter ne pourra pas postuler sur le site.</p>
+<button class="large">Analyser l'offre</button></form></details></aside>{% endblock %}

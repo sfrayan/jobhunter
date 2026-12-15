@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block titre %}Discuter{% endblock %}{% block tete %}<script src="/static/discuter.js" defer></script>{% endblock %}{% block corps %}
+<h1>Discuter</h1><p class="soft">L'IA locale lit vos candidatures, vos offres et votre profil pour répondre. Elle n'envoie et ne modifie rien.</p>
+<div class="accueil discuter"><section class="salon" data-chat="{{ chat }}">
+<ol class="propos" id="propos" aria-live="polite">{% if not chat %}<li class="idees"><p>Par exemple :</p>{% for q in idees %}<button type="button" class="idee">{{ q }}</button>{% endfor %}</li>{% endif %}</ol>
+<form method="post" action="/discuter" id="parler"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="discussion" value="{{ chat }}">
+<label for="message">Votre message</label><textarea id="message" name="message" rows="3" required maxlength="4000" autofocus></textarea>
+<div class="envoi"><span class="soft">Entrée pour envoyer, Maj+Entrée pour aller à la ligne</span><button type="button" id="stop" hidden>Arrêter</button><button class="main" id="envoyer">Envoyer</button></div></form></section>
+<aside>{% if chat %}<a class="bouton large" href="/discuter?nouvelle=1">Nouvelle discussion</a>{% endif %}
+{% if discussions %}<section class="panneau"><h2>Discussions</h2><ul class="taches">{% for d in discussions %}<li><a href="/discuter/{{ d.id }}" {{ 'aria-current="page"' | safe if d.id == chat }}>{{ d.title }}</a><span class="soft">{{ d.created | heure }}</span></li>{% endfor %}</ul></section>{% endif %}
+{% if chat %}<form method="post" action="/discuter/{{ chat }}/supprimer"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="lien">Supprimer cette discussion</button></form>{% endif %}</aside></div>
+<form id="confier" method="post" action="/atelier/taches" hidden><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="demande"></form>
+<form id="arret" method="post" hidden><input type="hidden" name="csrf" value="{{ csrf }}"></form>{% endblock %}

@@ -1,0 +1,4 @@
+<form method="post" action="/offres/{{ o.id }}/competences" class="cocher"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="retour" value="{{ retour }}">
+<p class="aide">Cochez ce que vous savez vraiment faire : l'IA l'ajoute à votre profil, puis refait le CV et la lettre. Ce qui n'est pas coché reste cité dans la lettre comme compétence à acquérir.</p>
+<ul class="coches">{% for c in mots %}<li><label><input type="checkbox" name="terme" value="{{ c }}"> {{ c }}</label></li>{% endfor %}</ul>
+<button class="main">Ajouter à mon profil</button></form>

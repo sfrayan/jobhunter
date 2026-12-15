@@ -1,0 +1,5 @@
+<section class="panneau proposees" id="a-confirmer"><h2>Compétences proposées par l'IA, à confirmer</h2>
+<p class="aide">L'IA pense que votre parcours les montre, mais elle peut se tromper ou exagérer. Confirmez seulement ce que vous pourriez raconter en entretien, exemple à l'appui : rien n'est utilisé dans le CV ni la lettre avant votre « C'est vrai ».</p>
+<ul>{% for p in propositions %}<li><div><strong>{{ p.term }}</strong> <span class="soft">dans « {{ p.label }} », d'après : {{ p.quote }}</span></div>
+<form method="post" action="/profil/ajouts/{{ p.id }}/choix" class="enligne"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="retour" value="{{ retour }}">
+<button name="choix" value="oui" class="main">C'est vrai</button> <button name="choix" value="non" class="lien">Non</button></form></li>{% endfor %}</ul></section>

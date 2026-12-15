@@ -1,0 +1,35 @@
+{% extends "base.html" %}{% block titre %}Offres trouvées{% endblock %}{% block corps %}
+<header class="tete-recherche"><div><h1>Offres trouvées</h1>
+<p class="soft">{{ conf.mots | join(", ") }}, {{ "Île-de-France" if conf.lieu == "idf" else conf.lieu }}, publiées depuis {{ conf.depuis }} jour{{ "s" if conf.depuis > 1 }}.
+{% if etat.en_cours %}Recherche en cours…{% elif etat.fin %}{{ etat.nouvelles }} nouvelle{{ "s" if etat.nouvelles > 1 }} à la dernière recherche{% if etat.entreprises %}, et {{ etat.entreprises }} <a href="/entreprises">entreprise{{ "s" if etat.entreprises > 1 }} qui recrute{{ "nt" if etat.entreprises > 1 }}</a>{% endif %}. Prochaine recherche automatique dans 6 heures au plus.{% endif %}</p></div>
+{% if cles %}<form method="post" action="/recherche/lancer"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="main" {{ "disabled" if etat.en_cours }}>Chercher maintenant</button></form>{% endif %}</header>
+{% for e in etat.erreurs or [] %}<div class="avis warn">{{ e }}</div>{% endfor %}
+{% if not cles %}<section class="panneau"><h2>Une étape avant la première recherche</h2>
+<p>Job Hunter cherche les annonces dans les services officiels d'offres d'emploi. Chacun demande une clé gratuite, à créer une fois sur son site avec votre compte, puis à coller en bas de cette page.</p>
+<ol class="etapes"><li><strong>Adzuna</strong> : sur developer.adzuna.com, inscrivez-vous. Vous obtenez un « app id » et une « app key ». Adzuna regroupe les annonces de nombreux sites d'emploi.</li>
+<li><strong>Jooble</strong>, en plus : sur fr.jooble.org/api/about, remplissez le formulaire (pour « Site web », votre page GitHub convient). La clé arrive par e-mail ; regardez aussi les indésirables.</li>
+<li><strong>France Travail</strong>, pour les candidatures spontanées : sur francetravail.io, ajoutez l'API « La Bonne Boîte » à votre application (publique, accès immédiat). Elle remplit la page <a href="/entreprises">Entreprises qui recrutent</a>. Son API « Offres d'emploi », elle, est réservée aux organismes.</li></ol></section>
+{% elif rows %}<ul class="trouvees">{% for r in rows %}<li class="{{ 'faite' if r.offer_id }}">
+<div class="corps-offre"><a class="titre-offre" href="{{ r.url }}" target="_blank" rel="noopener noreferrer">{{ r.titre }}</a>
+<p>{{ [r.entreprise, r.lieu, r.contrat, r.salaire] | select | join(", ") }}</p>
+<p class="soft">{{ r.age | capitalize }}{{ ", " if r.age }}via {{ r.site }}{% if r.pertinence is not none %}. <span class="pertinence"><meter class="niveau" min="0" max="100" value="{{ r.pertinence }}" aria-hidden="true"></meter>Votre profil couvre {{ r.pertinence }} % des outils cités</span>{% endif %}.</p></div>
+<div class="gestes">{% if r.offer_id %}<a class="etat ok" href="{{ '/dossiers/' ~ r.app_id if r.app_id else '/offres/' ~ r.offer_id }}">{{ "Dossier" if r.app_id else "Offre" }} enregistré{{ "" if r.app_id else "e" }}</a>
+{% else %}<form method="post" action="/trouvees/{{ r.id | urlencode }}/preparer"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="main">Préparer le dossier</button></form>{% endif %}
+<form method="post" action="/trouvees/{{ r.id | urlencode }}/masquer"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="lien">{{ "Réafficher" if r.masquee else "Masquer" }}</button></form></div></li>{% endfor %}</ul>
+{% if masquees %}<p class="soft">{% if tout %}<a href="/recherche">Cacher les {{ masquees }} offres masquées</a>{% else %}<a href="/recherche?tout=1">Voir aussi les {{ masquees }} offre{{ "s" if masquees > 1 }} masquée{{ "s" if masquees > 1 }}</a>{% endif %}</p>{% endif %}
+{% else %}<p class="vide">{{ "Recherche en cours : les annonces arrivent dans un instant." if etat.en_cours else "Aucune annonce pour ces réglages. Élargissez les métiers ou la période ci-dessous." }}</p>{% endif %}
+<p class="aide">Le titre ouvre l'annonce sur son site, dans votre navigateur. « Préparer le dossier » la confie à l'IA, comme un lien collé. Sur Indeed, LinkedIn, Welcome to the Jungle ou Apec, ouvrez l'annonce et cliquez sur votre favori « Envoyer à Job Hunter ».</p>
+<details class="panneau" {{ "open" if not cles }}><summary>Réglages et clés</summary>
+<form method="post" action="/recherche/reglages"><input type="hidden" name="csrf" value="{{ csrf }}">
+<label>Métiers à chercher, un par ligne<textarea name="mots" rows="4">{{ conf.mots | join("\n") }}</textarea></label>
+<div class="ligne"><label>Lieu<input type="text" name="lieu" value="{{ conf.lieu }}"></label><label>Publiées depuis<select name="depuis">{% for d, t in [(1, "1 jour"), (3, "3 jours"), (7, "7 jours"), (14, "14 jours"), (31, "31 jours")] %}<option value="{{ d }}" {{ "selected" if conf.depuis == d }}>{{ t }}</option>{% endfor %}</select></label></div>
+<p class="aide">Lieu : « idf » pour toute l'Île-de-France, sinon des numéros de département (92, 75) ou une ville. Les contrats et mots exclus de votre profil filtrent la liste.</p>
+<button>Enregistrer les réglages</button></form>
+<h3>Clés des sources</h3><ul class="cles">{% for code, nom in sources.items() %}<li><strong>{{ nom }}</strong> : {% if code in cles %}clé enregistrée sur ce PC.
+<form method="post" action="/recherche/cles/{{ code }}/retirer" class="enligne"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="lien">Retirer</button></form>
+{% else %}pas de clé.
+<form method="post" action="/recherche/cles" class="ligne"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="source" value="{{ code }}">
+{% if code in une_cle %}<input type="hidden" name="ident" value="">{% else %}<label>{{ "Identifiant client" if code == "francetravail" else "App id" }}<input type="text" name="ident" autocomplete="off" required></label>{% endif %}
+<label>{{ "Clé API" if code in une_cle else "Clé secrète" if code == "francetravail" else "App key" }}<input type="password" name="cle" autocomplete="off" required></label><button>Enregistrer</button></form>{% endif %}</li>{% endfor %}</ul>
+<p class="aide">Les clés restent dans un fichier de ce PC et ne sont jamais réaffichées. La clé France Travail sert à La Bonne Boîte : ajoutez cette API à votre application sur francetravail.io.</p></details>
+{% endblock %}

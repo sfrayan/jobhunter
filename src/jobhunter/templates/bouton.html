@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block titre %}Bouton du navigateur{% endblock %}{% block corps %}
+<div class="entete"><div><h1>Bouton « Envoyer à Job Hunter »</h1><p class="soft">Sur Indeed, LinkedIn, Welcome to the Jungle ou Apec : ouvrez l'annonce, cliquez sur ce bouton, l'IA fait le reste.</p></div></div>
+<section class="panneau"><h2>L'installer, une seule fois</h2><ol class="etapes"><li>Affichez la barre des favoris : Ctrl+Maj+B.</li><li>Faites glisser ce bouton jusqu'à la barre des favoris :</li></ol>
+<p><a class="bouton main large" href="{{ code }}">Envoyer à Job Hunter</a></p><p class="aide">Ne cliquez pas dessus ici : faites-le glisser. Si le glisser ne marche pas, créez un favori nommé « Envoyer à Job Hunter » et collez ceci comme adresse :</p>
+<label>Adresse du favori<textarea rows="4" readonly>{{ code }}</textarea></label></section>
+<section class="panneau"><h2>S'en servir</h2><p>Ouvrez l'annonce dans ce navigateur, puis cliquez sur « Envoyer à Job Hunter » dans vos favoris. Un onglet Job Hunter s'ouvre : l'IA lit l'annonce, la note, complète votre profil avec ce que votre parcours prouve, puis prépare le CV et la lettre.</p>
+<p class="aide">C'est votre navigateur qui a ouvert la page, comme vous : Job Hunter ne va pas sur le site. Si le site empêche les onglets de se parler, le bouton passe par le presse-papiers : il contient alors le texte de l'annonce.</p></section>
+<section class="panneau"><h2>Bouton perdu ou partagé par erreur ?</h2><p>Le bouton contient une clé propre à ce PC. Créez-en un nouveau : l'ancien cessera de marcher.</p>
+<form method="post" action="/bouton"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Créer un nouveau bouton</button></form></section>{% endblock %}

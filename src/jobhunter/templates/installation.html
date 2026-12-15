@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block titre %}Installation{% endblock %}{% block corps %}<section class="panneau"><img src="/static/icone.svg" alt="" width="44" height="44"><h1>Première ouverture</h1>
+<p>Choisissez un PIN : il est demandé à chaque validation d'envoi.</p>
+<form method="post">
+<label>PIN de validation (6 à 12 chiffres)<input type="password" name="pin" inputmode="numeric" pattern="[0-9]{6,12}" required autocomplete="off"></label>
+<button class="main large">Enregistrer</button></form></section>{% endblock %}

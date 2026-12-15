@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block titre %}{{ t.title }}{% endblock %}{% block corps %}
+<div class="entete"><div><h1>{{ t.title }}</h1><p class="soft">{{ suites[t.status] }}. Demandé par {{ {"vous": "vous", "claude": "Claude"}.get(t.author, "l'autopilote") }}, {{ t.created | heure }}.</p></div>
+<div class="actions"><a class="bouton" href="/atelier">Retour à l'atelier</a>{% if dossier %}<a class="bouton main" href="/dossiers/{{ dossier }}">Ouvrir le dossier</a>{% elif offre %}<a class="bouton main" href="/offres/{{ offre }}">Ouvrir l'offre</a>{% endif %}</div></div>
+<div class="lecture">{% if t.error %}<div class="avis ko">{{ t.error }}</div>{% endif %}
+{% if busy %}<progress></progress>{% endif %}
+{% if resultat.texte %}<section class="panneau"><h2>Réponse</h2><p class="lignes">{{ resultat.texte }}</p>{% for d in resultat.doutes %}<p class="soft">À vérifier, votre profil ne dit pas : {{ d.ajouts | join(", ") }}.</p>{% endfor %}</section>{% endif %}
+{% if messages %}<h2>Échanges</h2><ol class="fil">{% for m in messages %}<li class="{{ agents.get(m.sender, ("personne",))[0] }}"><p class="de"><strong>{{ m.sender }}</strong> à {{ m.recipient }}<time>{{ m.at | heure }}</time></p><p class="lignes">{{ m.text }}</p></li>{% endfor %}</ol>{% endif %}
+{% if appels %}<h2>Appels à l'IA</h2>{% for c in appels %}<details class="panneau appel"><summary>{{ c.agent }} : {{ c.doing }}<span class="soft">{{ c.machine }}, {{ "%g" | format(c.seconds) }} s{% if c.tokens_out %}, {{ c.tokens_out }} jetons à {{ c.speed | round | int }} par seconde{% endif %}{% if c.gpu is not none %}, {{ c.gpu }} % sur la carte graphique{% endif %}{% if c.status != "ok" %}, {{ "arrêté" if c.status == "arrete" else "échec" }}{% endif %}</span></summary>
+<h3>Réponse de {{ c.model }}</h3><p class="lignes">{{ c.lisible }}</p><h3>Consigne reçue</h3><pre>{{ c.prompt }}</pre></details>{% endfor %}{% endif %}</div>{% endblock %}

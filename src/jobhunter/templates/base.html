@@ -1,0 +1,44 @@
+{% from "_icones.html" import ic, logo %}<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#05081a">
+<title>{% block titre %}{% endblock %} | Job Hunter</title><link rel="icon" href="/static/icone.svg"><link rel="stylesheet" href="/static/style.css"><script src="/static/transition.js"></script><script src="/static/app.js" defer></script>{% block tete %}{% endblock %}</head>
+<body class="{{ 'app' if connecte else 'seuil' }}" data-busy="{{ '1' if busy else '0' }}">
+<a class="evite" href="#contenu">Aller au contenu</a>
+{% if connecte %}{% set p = request.url.path %}{% set m = menu %}<header class="barre" id="barre">
+<a class="marque" href="/">{{ logo() }}<span>Job Hunter</span></a>
+<nav class="onglets" id="onglets" aria-label="Navigation principale"><span class="curseur" aria-hidden="true"></span><ul>
+{% for url, nom, icone, actif, n, vous, info, sec in [
+  ("/", "Aujourd'hui", "jour", p == "/" or p.startswith("/offres") or p.startswith("/dossiers"), m.valider, True, "à décider", False),
+  ("/recherche", "Offres trouvées", "trouvees", p == "/recherche", m.trouvees, False, "à trier", False),
+  ("/entreprises", "Entreprises", "entreprises", p == "/entreprises", m.entreprises, False, "à traiter", False),
+  ("/profil", "Profil", "profil", p.startswith("/profil"), m.propositions, True, "à confirmer", False),
+  ("/atelier", "Atelier", "atelier", p.startswith("/atelier"), 0, False, "", True),
+  ("/discuter", "Discuter", "discuter", p.startswith("/discuter"), 0, False, "", True)] %}
+<li {{ 'class="secondaire"' | safe if sec }}><a href="{{ url }}" {{ 'aria-current="page"' | safe if actif }} title="{{ nom }}">{{ ic(icone) }}<span>{{ nom }}</span>{% if n %}<span class="compte {{ 'vous' if vous }}" title="{{ n }} {{ info }}">{{ n }}</span>{% endif %}</a></li>{% endfor %}
+</ul><ul class="onglets-plus"><li><a href="/profil/import">{{ ic("import") }}<span>Importer un CV</span></a></li><li><a href="/bouton">{{ ic("bouton") }}<span>Bouton du navigateur</span></a></li><li><a href="/historique">{{ ic("historique") }}<span>Historique</span></a></li></ul></nav>
+<div class="outils">
+<button type="button" class="aller" id="ouvrir-palette" aria-keyshortcuts="Control+K">{{ ic("aller") }}<span>Rechercher</span><kbd>Ctrl K</kbd></button>
+<button type="button" class="rond" id="son" aria-pressed="true" title="Couper les sons">{{ ic("son") }}{{ ic("muet") }}<span class="sr">Sons</span></button>
+<a class="point-ia" id="ia-point" href="/atelier" title="État de l'IA"><span class="sr">État de l'IA</span></a>
+<a class="bouton aurore nouvelle" href="/#nouvelle" data-ouvre="nouvelle">{{ ic("plus") }}<span>Nouvelle offre</span></a>
+<button type="button" class="rond ouvrir-menu" aria-expanded="false" aria-controls="onglets">{{ ic("menu") }}{{ ic("fermer") }}<span class="sr">Menu</span></button></div></header>{% endif %}
+<main id="contenu" tabindex="-1">
+{% if erreur or info %}<div class="toasts">{% if erreur %}<div class="avis ko toast" role="alert"><p>{{ erreur }}</p><button type="button" class="fermer" aria-label="Fermer">×</button></div>{% endif %}{% if info %}<div class="avis ok toast" role="status"><p>{{ info }}</p><button type="button" class="fermer" aria-label="Fermer">×</button></div>{% endif %}</div>{% endif %}
+{% block corps %}{% endblock %}</main>
+{% if connecte %}<footer class="pied-page"><div class="pied-haut">
+<div class="pied-marque"><a class="marque" href="/">{{ logo() }}<span>Job Hunter</span></a><p>Votre recherche d'emploi, préparée par une IA qui tourne sur vos deux PC. Rien ne part sans votre PIN.</p></div>
+<nav aria-label="Candidatures"><h2>Candidatures</h2><ul><li><a href="/">Aujourd'hui</a></li><li><a href="/recherche">Offres trouvées</a></li><li><a href="/entreprises">Entreprises qui recrutent</a></li><li><a href="/#envoyees">Envoyées</a></li></ul></nav>
+<nav aria-label="Outils"><h2>Outils</h2><ul><li><a href="/profil">Profil</a></li><li><a href="/profil/import">Importer un CV</a></li><li><a href="/bouton">Bouton du navigateur</a></li><li><a href="/historique">Historique</a></li></ul></nav>
+<div><h2>État</h2><a id="ia" href="/atelier">Vérification de l'IA…</a><p>E-mails simulés, envois sur site réels.</p><p><kbd>Ctrl K</kbd> pour aller partout.</p></div></div>
+<p class="pied-geant" aria-hidden="true">Job Hunter</p></footer>
+<dialog class="palette" id="palette" aria-label="Aller à">
+<div class="palette-champ">{{ ic("aller") }}<input type="text" id="palette-champ" placeholder="Une page, un dossier, une entreprise…" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="palette-liste"></div>
+<ul id="palette-liste" role="listbox">
+<li class="groupe" role="presentation">Pages</li>
+{% for url, nom, icone in [("/", "Aujourd'hui", "jour"), ("/#nouvelle", "Nouvelle offre", "plus"), ("/recherche", "Offres trouvées", "trouvees"), ("/entreprises", "Entreprises qui recrutent", "entreprises"), ("/profil", "Profil", "profil"), ("/profil/import", "Importer un CV", "import"), ("/atelier", "Atelier de l'IA", "atelier"), ("/discuter", "Discuter", "discuter"), ("/bouton", "Bouton du navigateur", "bouton"), ("/historique", "Historique", "historique")] %}
+<li role="presentation"><a role="option" href="{{ url }}">{{ ic(icone) }}{{ nom }}</a></li>{% endfor %}
+{% if m.dossiers %}<li class="groupe" role="presentation">Dossiers</li>
+{% for d in m.dossiers %}<li role="presentation"><a role="option" href="/dossiers/{{ d.id }}">{{ ic("cible") }}<span>{{ titre_net(d.titre or "Dossier") }}{% if d.entreprise %}, {{ d.entreprise }}{% endif %}</span><span class="soft">{{ states.get(d.state, d.state) }}</span></a></li>{% endfor %}{% endif %}
+<li class="rien" hidden>Rien ne correspond.</li></ul>
+<footer><span><kbd>↑</kbd> <kbd>↓</kbd> choisir</span><span><kbd>Entrée</kbd> ouvrir</span><span><kbd>Échap</kbd> fermer</span></footer></dialog>{% endif %}
+</body></html>

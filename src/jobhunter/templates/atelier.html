@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block titre %}Atelier{% endblock %}{% block tete %}<script src="/static/atelier.js" defer></script>{% endblock %}{% block corps %}
+<h1>Atelier</h1><p class="soft" id="preuve">Lecture de l'activité…</p>
+<div class="postes">{% for p in postes %}<section class="panneau poste" id="poste-{{ loop.index0 }}"><h2>{{ p.nom }}</h2><p class="role">{{ {"tout": "Fait tourner Job Hunter et l'IA, crée les PDF, pilote Edge", "ia": "Fait réfléchir l'IA", "local": "Fait tourner Job Hunter, crée les PDF, pilote Edge"}[p.role] }}</p><dl></dl></section>{% endfor %}</div>
+<div class="accueil atelier"><div>
+<section class="direct" aria-live="off"><header><strong id="qui">Personne ne travaille</strong><span id="mesure"></span></header><div id="ecrit" class="repos">Le texte s'écrira ici, mot à mot, dès qu'une tâche commence.</div></section>
+<h2>Ce que se disent les agents</h2><ol class="fil" id="fil"></ol></div>
+<aside><section class="panneau"><h2>Donner une tâche</h2><form method="post" action="/atelier/taches"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Votre demande<textarea name="demande" rows="4" required maxlength="1500" placeholder="Rends la lettre Metaline plus courte. Ou : quelles compétences me manquent le plus souvent ?"></textarea></label><button class="main large">Confier à l'équipe</button></form></section>
+<section class="panneau"><h2>Tâches</h2><ul class="taches" id="taches"></ul></section>
+<section class="panneau"><h2>Autopilote</h2><p class="soft">Prépare seul le dossier des offres bien notées. N'envoie jamais rien sans votre PIN.</p><form method="post" action="/atelier/autopilote"><input type="hidden" name="csrf" value="{{ csrf }}"><label class="coche"><input type="checkbox" name="actif" value="1" {{ "checked" if auto.actif }}><span>Actif</span></label><label>À partir de ce score<input type="number" name="seuil" min="0" max="100" value="{{ auto.seuil }}"></label><button>Enregistrer</button></form></section>
+<details class="panneau"><summary>Qui fait quoi</summary><dl class="roles">{% for nom, (genre, role) in agents.items() %}<dt>{{ nom }}</dt><dd>{{ role }}<span class="soft">{{ "IA locale" if genre == "ia" else "programme, sans IA" }}</span></dd>{% endfor %}</dl></details>
+<p class="soft">{% if sauvegardes %}Dernière sauvegarde : {{ sauvegardes[0].name }}.{% else %}Pas encore de sauvegarde.{% endif %}</p></aside></div>
+<form id="arret" method="post" hidden><input type="hidden" name="csrf" value="{{ csrf }}"></form>{% endblock %}
