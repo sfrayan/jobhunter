@@ -140,22 +140,38 @@ try { & $uv sync --no-dev --inexact } finally { Pop-Location }
 if ($LASTEXITCODE -ne 0) { Stop-Installation "La préparation de l'environnement Python a échoué (voir les messages ci-dessus)." }
 Write-Ok "Environnement prêt : $env:UV_PROJECT_ENVIRONMENT"
 
-# --- 7. Raccourci ---------------------------------------------------------------------------------------------
+# --- 7. Raccourcis ------------------------------------------------------------------------------------------
+# « Job Hunter » l'allume en arrière-plan (sans fenêtre) et ouvre le navigateur ; « Arreter Job Hunter » l'éteint.
 $bureau = [Environment]::GetFolderPath("Desktop")
-$lien = if ($bureau) { Join-Path $bureau "Job Hunter.lnk" } else { "" }
-if (-not $SansRaccourci -and $lien -and -not (Test-Path $lien)) {
-  $oui = Read-Choix "Créer un raccourci « Job Hunter » sur le bureau ? (o/n)" "o"
+$wscript = Join-Path $env:SystemRoot "System32\wscript.exe"
+function New-Raccourci($chemin, $script, $arguments, $icone) {
+  $s = (New-Object -ComObject WScript.Shell).CreateShortcut($chemin)
+  $s.TargetPath = $wscript
+  $s.Arguments = "`"$(Join-Path $Projet $script)`" $arguments".Trim()
+  $s.WorkingDirectory = $Projet
+  $s.IconLocation = "$env:SystemRoot\System32\shell32.dll,$icone"
+  $s.Save()
+}
+if (-not $SansRaccourci -and $bureau) {
+  $lien = Join-Path $bureau "Job Hunter.lnk"
+  $oui = if (Test-Path $lien) { "o" } else { Read-Choix "Créer les raccourcis « Job Hunter » et « Arreter Job Hunter » sur le bureau ? (o/n)" "o" }
   if ($oui -match "^[oOyY]") {
-    $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lien)
-    $s.TargetPath = Join-Path $Projet "demarrer.cmd"
-    $s.WorkingDirectory = $Projet
-    $s.IconLocation = "$env:SystemRoot\System32\shell32.dll,22"
-    $s.Save()
-    Write-Ok "Raccourci créé sur le bureau."
+    New-Raccourci $lien "demarrer-discret.vbs" "ouvrir" 13
+    New-Raccourci (Join-Path $bureau "Arreter Job Hunter.lnk") "arreter.vbs" "" 27
+    Write-Ok "Raccourcis créés sur le bureau."
+  }
+  $demarrage = [Environment]::GetFolderPath("Startup")
+  $auto = Join-Path $demarrage "Job Hunter.lnk"
+  if ($demarrage -and -not (Test-Path $auto)) {
+    $oui = Read-Choix "Allumer Job Hunter tout seul à l'ouverture de la session Windows ? (o/n)" "o"
+    if ($oui -match "^[oOyY]") {
+      New-Raccourci $auto "demarrer-discret.vbs" "" 13
+      Write-Ok "Job Hunter s'allumera tout seul (pour l'enlever : supprimez « Job Hunter » dans shell:startup)."
+    }
   }
 }
 
 Write-Host ""
 Write-Host "Installation terminée." -ForegroundColor Green
-Write-Host "Pour démarrer : double-cliquez sur demarrer.cmd (ou le raccourci du bureau), puis ouvrez http://127.0.0.1:8000"
+Write-Host "Pour démarrer : double-cliquez sur le raccourci Job Hunter du bureau (ou sur demarrer.cmd) : http://127.0.0.1:8000"
 if (-not $SansQuestion) { Read-Host "Entrée pour fermer" | Out-Null }

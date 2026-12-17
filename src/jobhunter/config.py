@@ -27,7 +27,13 @@ OUTBOX = DATA / "outbox"
 KEY_FILE = DATA / "signature.key"
 SIMULATED = DATA / "envois_simules"
 BROWSER = DATA / "navigateur"
-PORT = int(env("JOBHUNTER_PORT", "8000"))  # le tableau de bord n'écoute que ce PC (127.0.0.1)
+PORT = int(env("JOBHUNTER_PORT", "8000"))
+# Par défaut, le tableau de bord n'écoute que ce PC (127.0.0.1). JOBHUNTER_HOTE=0.0.0.0 l'ouvre aux autres appareils
+# du réseau local (un portable…) : chaque nouvel appareil doit alors taper le PIN une fois, et les adresses hors
+# réseau local sont refusées. JOBHUNTER_NOMS : noms ou adresses de ce PC tapés dans le navigateur, en plus des siens.
+HOTE = env("JOBHUNTER_HOTE", "127.0.0.1").strip()
+RESEAU = HOTE not in ("127.0.0.1", "localhost", "::1")
+NOMS = [n.strip() for n in env("JOBHUNTER_NOMS", "").split(",") if n.strip()]
 
 
 def est_local(url: str) -> bool:

@@ -1,8 +1,11 @@
 """Dashboard local (127.0.0.1). Seule une session humaine authentifiée peut valider."""
+import hashlib
 import io
+import ipaddress
 import json
 import re
 import secrets
+import socket
 import threading
 import time
 from contextlib import asynccontextmanager
@@ -22,8 +25,9 @@ from . import analysis, approval, ats, atelier, bonneboite, lecture, config, cvi
 from .text import norm
 
 HERE = Path(__file__).parent
-# Plus de mot de passe pour ouvrir le dashboard (demandé par la personne) : il n'écoute que ce PC (127.0.0.1).
+# Plus de mot de passe pour ouvrir le dashboard (demandé par la personne) : par défaut il n'écoute que ce PC (127.0.0.1).
 # Restent : le PIN à chaque validation d'envoi, le jeton anti-falsification des formulaires, le contrôle de l'hôte.
+# Ouvert au réseau local (JOBHUNTER_HOTE) : un autre appareil tape le PIN une fois, puis il est reconnu (cookie).
 LOCAL = {"csrf": secrets.token_urlsafe(24), "fin": float("inf")}
 PDF_LOCK = threading.Lock()  # PDFium n'est pas prévu pour plusieurs fils
 STATE_LABELS = {"preparation": "En préparation", "erreur": "Erreur", "a_valider": "À valider",
@@ -50,7 +54,20 @@ async def lifespan(_):
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+def noms_de_ce_pc() -> list[str]:
+    """Les adresses que le navigateur peut taper pour joindre ce PC (contrôle de l'hôte)."""
+    noms = ["127.0.0.1", "localhost"]
+    if config.RESEAU:
+        nom = socket.gethostname()
+        noms += [nom, nom.lower(), nom.lower() + ".local", *config.NOMS]
+        try:
+            noms += socket.gethostbyname_ex(nom)[2]
+        except OSError:
+            pass
+    return noms
+
+
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=noms_de_ce_pc())
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 TASK_LABELS = {"attente": "En attente", "en_cours": "En cours", "finie": "Terminée", "erreur": "Échec", "arretee": "Arrêtée"}
 EVENTS = {"offre_ajoutee": "Annonce ajoutée", "offre_analysee": "Annonce analysée, score {score}", "analyse_echouee": "Analyse échouée : {erreur}",
@@ -95,6 +112,37 @@ async def headers(request: Request, call_next):
     r.headers["Referrer-Policy"] = "same-origin"
     r.headers["Cache-Control"] = "no-store"
     return r
+
+
+APPAREIL = "jh_appareil"  # cookie d'un appareil du réseau qui a tapé le PIN
+LIBRES = ("/static/", "/appareil")  # seules pages ouvertes à un appareil pas encore reconnu
+
+
+def empreinte(jeton: str) -> str:
+    return hashlib.sha256(jeton.encode()).hexdigest()
+
+
+def appareil_connu(jeton: str | None) -> bool:
+    if not jeton:
+        return False
+    with db.connect() as con:
+        return empreinte(jeton) in db.get_setting(con, "appareils", [])
+
+
+@app.middleware("http")
+async def porte(request: Request, call_next):
+    """Ouvert au réseau : ce PC passe toujours ; un autre appareil doit être du réseau local et reconnu."""
+    if config.RESEAU:
+        try:
+            ip = ipaddress.ip_address(request.client.host if request.client else "")
+        except ValueError:
+            return Response("Refusé.", 403)
+        if not ip.is_loopback:
+            if not ip.is_private:
+                return Response("Job Hunter ne s'ouvre que depuis le réseau de la maison.", 403)
+            if not request.url.path.startswith(LIBRES) and not appareil_connu(request.cookies.get(APPAREIL)):
+                return RedirectResponse("/appareil", 303)
+    return await call_next(request)
 
 
 class Redirect(Exception):
@@ -164,6 +212,34 @@ def same_origin(request: Request) -> None:
     origin = request.headers.get("origin")
     if origin and urlsplit(origin).netloc != request.headers.get("host"):
         raise HTTPException(403)
+
+
+@app.get("/appareil")
+def device_page(request: Request):
+    if appareil_connu(request.cookies.get(APPAREIL)) or not config.RESEAU:
+        return go("/")
+    return page(request, "appareil.html", pret=configured())
+
+
+@app.post("/appareil")
+async def device(request: Request):
+    """Un appareil du réseau tape le PIN une fois ; il reçoit un jeton gardé un an."""
+    same_origin(request)
+    if not config.RESEAU or not configured():
+        return go("/appareil")
+    f = await request.form()
+    try:
+        approval.check_secret("pin", str(f.get("pin", "")))
+    except approval.Refused as e:
+        return go("/appareil", str(e), True)
+    jeton = secrets.token_urlsafe(32)
+    with db.connect() as con:
+        con.execute("BEGIN IMMEDIATE")
+        connus = db.get_setting(con, "appareils", [])
+        db.put_setting(con, "appareils", [*connus[-19:], empreinte(jeton)])  # 20 appareils au plus
+    r = go("/", "Cet appareil est reconnu : plus besoin du PIN pour ouvrir Job Hunter ici.")
+    r.set_cookie(APPAREIL, jeton, max_age=365 * 86400, httponly=True, samesite="strict")
+    return r
 
 
 @app.get("/installation")
