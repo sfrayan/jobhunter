@@ -45,8 +45,10 @@ if __name__ == "__main__":
     from . import config
     adresse = f"http://127.0.0.1:{config.PORT}"
     print(f"Job Hunter : {adresse}  (fermez cette fenêtre pour l'arrêter)")
+    if config.RESEAU:
+        print("Ouvert aussi aux autres appareils du réseau local (PIN demandé une fois par appareil).")
     if "--ouvrir" in sys.argv:  # ouvre le navigateur une fois le serveur prêt
         import threading
         import webbrowser
         threading.Timer(2.5, webbrowser.open, [adresse]).start()
-    uvicorn.run("jobhunter.web:app", host="127.0.0.1", port=config.PORT, log_level="warning", server_header=False)
+    uvicorn.run("jobhunter.web:app", host=config.HOTE, port=config.PORT, log_level="warning", server_header=False)

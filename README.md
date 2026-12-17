@@ -45,7 +45,9 @@ Pour choisir vous-même : `.\installer.ps1 -Modele qwen3.5:9b`.
 
 ## Démarrer
 
-Double-cliquez sur `demarrer.cmd` (ou sur le raccourci du bureau). Le navigateur s'ouvre sur http://127.0.0.1:8000. Fermez la fenêtre noire pour arrêter Job Hunter.
+Double-cliquez sur le raccourci **Job Hunter** du bureau : Job Hunter s'allume en arrière-plan, sans fenêtre, et le navigateur s'ouvre sur http://127.0.0.1:8000. Le raccourci **Arreter Job Hunter** l'éteint. L'installateur propose aussi de l'allumer tout seul à l'ouverture de la session Windows.
+
+Sans raccourci : `demarrer-discret.vbs` fait la même chose ; `demarrer.cmd` le lance dans une fenêtre noire (fermez-la pour l'arrêter). En cas de souci, le journal est dans `%USERPROFILE%\.jobhunter\journal.txt`.
 
 À la première ouverture :
 
@@ -55,6 +57,8 @@ Double-cliquez sur `demarrer.cmd` (ou sur le raccourci du bureau). Le navigateur
 4. Copiez le lien d'une annonce, puis **Nouvelle offre** et **Prendre l'annonce copiée**.
 
 Le tableau de bord n'écoute que votre PC (adresse 127.0.0.1) : personne d'autre sur le réseau ne peut l'ouvrir.
+
+**Depuis un autre appareil de la maison** (un portable) : lancez `ouvrir-au-reseau.ps1` (clic droit, Exécuter avec PowerShell), puis relancez Job Hunter. Il s'ouvre alors à l'adresse du PC (par exemple http://192.168.1.50:8000), pour le réseau local seulement. Chaque nouvel appareil tape votre PIN une fois. `ouvrir-au-reseau.ps1 -Fermer` revient en arrière.
 
 ## Ce qui part vraiment
 

@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block titre %}Nouvel appareil{% endblock %}{% block corps %}<section class="panneau"><img src="/static/icone.svg" alt="" width="44" height="44"><h1>Nouvel appareil</h1>
+{% if pret %}<p>Tapez votre PIN de validation une fois : cet appareil sera ensuite reconnu pendant un an.</p>
+<form method="post">
+<label>PIN (6 à 12 chiffres)<input type="password" name="pin" inputmode="numeric" pattern="[0-9]{6,12}" required autocomplete="off" autofocus></label>
+<button class="main large">Ouvrir Job Hunter</button></form>
+{% else %}<p>Le PIN n'est pas encore choisi : ouvrez d'abord Job Hunter sur le PC où il est installé.</p>{% endif %}</section>{% endblock %}

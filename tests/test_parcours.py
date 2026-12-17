@@ -433,3 +433,25 @@ def test_relecteur_retient_seulement_les_vrais_ajouts(monkeypatch):
         {"phrase": 1, "preuve": "", "ajouts": ["suivi les incidents", "ouvert un ticket"]}]))
     assert equipe.review([{"texte": phrase, "faits": [1]}], facts)[0]["ajouts"] == ["ouvert un ticket"]
     assert atelier.readable('{"a":[{"texte":"Bonjour \\"toi\\"","n":1},{"texte":"Sui') == 'Bonjour "toi"\n\nSui'
+
+
+def test_appareil_du_reseau(env, monkeypatch):
+    """Ouvert au réseau : un autre appareil tape le PIN une fois ; une adresse hors réseau local est refusée."""
+    monkeypatch.setattr(config, "RESEAU", True)
+    local = TestClient(web.app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 50000))
+    assert local.get("/").status_code == 200  # ce PC passe sans rien
+    dehors = TestClient(web.app, base_url="http://127.0.0.1:8000", client=("8.8.8.8", 50000))
+    assert dehors.get("/").status_code == 403
+    omen = TestClient(web.app, base_url="http://127.0.0.1:8000", client=("192.168.1.35", 50000))
+    r = omen.get("/profil", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/appareil"
+    assert omen.get("/installation", follow_redirects=False).headers["location"] == "/appareil"
+    assert "Nouvel appareil" in omen.get("/appareil").text
+    r = omen.post("/appareil", data={"pin": "000000"}, follow_redirects=False)
+    assert "erreur=" in r.headers["location"] and "jh_appareil" not in r.cookies
+    r = omen.post("/appareil", data={"pin": "123456"}, follow_redirects=False)
+    assert r.headers["location"].startswith("/?info=")
+    assert omen.get("/profil").status_code == 200
+    autre = TestClient(web.app, base_url="http://127.0.0.1:8000", client=("192.168.1.36", 50000))
+    autre.cookies.set("jh_appareil", "faux")
+    assert autre.get("/profil", follow_redirects=False).status_code == 303
