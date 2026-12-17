@@ -5,3 +5,6 @@ __pycache__/
 .pytest_cache/
 reglages.env
 .env
+
+# Dossier local à part : ne jamais publier
+pc-nvidia/
