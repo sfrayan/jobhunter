@@ -42,11 +42,11 @@ function machines(s) {
     : `Aujourd'hui, ${principal} a traité ${nb(n)} appels sur ${nb(total)}. Le secours a pris le relais pour les autres.`;
 }
 
-function direct(d) {
+function direct(d, autres = []) {
   const box = $("ecrit"), bas = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
   box.classList.toggle("repos", !d);
   box.classList.toggle("ecrit", !!(d && d.texte));
-  $("qui").textContent = d ? `${d.agent}, ${d.machine}` : "Personne ne travaille";
+  $("qui").textContent = d ? `${d.agent}, ${d.servi || d.machine}${autres.length ? ` (et ${autres.length} autre${autres.length > 1 ? "s" : ""} en même temps)` : ""}` : "Personne ne travaille";
   $("mesure").textContent = d ? `${d.secondes} s, ${nb(d.jetons)} jetons${d.vitesse ? `, ${nb(d.vitesse)} par seconde` : ""}` : "";
   box.textContent = !d ? "Le texte s'écrira ici, mot à mot, dès qu'une tâche commence."
     : d.texte || (d.jetons ? `${d.quoi}…` : `${d.quoi}. Le modèle lit la consigne…`);
@@ -98,7 +98,7 @@ async function suivre() {
     const r = await fetch(`/atelier/etat?apres=${dernier}`);
     if (r.redirected) return location.reload();
     const s = await r.json();
-    machines(s); direct(s.direct); fil(s.messages); taches(s.taches);
+    machines(s); direct(s.direct, s.autres); fil(s.messages); taches(s.taches);
     if (s.direct) pause = 350;
   } catch { $("preuve").textContent = "Job Hunter ne répond plus : relancez demarrer.cmd."; pause = 4000; }
   setTimeout(suivre, pause);

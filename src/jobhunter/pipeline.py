@@ -9,10 +9,11 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from . import analysis, ats, atelier, bonneboite, lecture, config, cvimport, db, discussion, documents, equipe, llm, metiers, qc, recherche, sauvegarde
+from . import agents, analysis, ats, atelier, bonneboite, lecture, config, cvimport, db, discussion, documents, equipe, llm, metiers, qc, recherche, sauvegarde
 from .text import facts_text, norm, skill_known
 
-worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="llm")  # un seul appel LLM à la fois
+worker = ThreadPoolExecutor(max_workers=config.PARALLELE, thread_name_prefix="llm")  # autant de tâches de front que l'IA en sert
+_notes = threading.Lock()  # doublons et compétences proposées : comparés puis enregistrés d'un seul tenant
 EDITABLE = ("a_valider", "a_revalider")
 AUTO_DEFAULT = {"actif": True, "seuil": 50}  # prépare seul le dossier des offres bien notées ; n'envoie jamais rien
 FOLLOW_UP_DAYS, FOLLOW_UPS = 10, 2
@@ -140,7 +141,7 @@ def analyze(oid: str, dossier: bool = False) -> None:
         with db.connect() as con:
             facts = db.facts(con)
         recognize(offer.model_dump(), facts, oid)
-        with db.connect() as con:
+        with _notes, db.connect() as con:
             result = analysis.score(raw, offer, db.facts(con), db.identity(con))
             result["vigilance"] = warnings
             others = [dict(r) for r in con.execute(
@@ -178,7 +179,7 @@ def recognize(offer: dict, facts: list[dict], oid: str) -> list[dict]:
     found = equipe.recognize(offer, facts)
     if not found:
         return []
-    with db.connect() as con:
+    with _notes, db.connect() as con:
         for x in found:
             if con.execute("SELECT 1 FROM deductions WHERE term=? AND fact_id=? AND active IN (0,1,?)",
                            (x["term"], x["fact_id"], db.PROPOSED)).fetchone():
@@ -372,6 +373,11 @@ def restart(app_id: str, cv_only: bool = False, reason: str = "régénération d
 
 def prepare(app_id: str, reason: str, cv_only: bool = False, wish: str = "") -> None:
     """`wish` : demande libre de la personne sur la lettre ; le CV n'est alors pas refait."""
+    with atelier.seul(app_id):
+        _prepare(app_id, reason, cv_only, wish)
+
+
+def _prepare(app_id: str, reason: str, cv_only: bool, wish: str) -> None:
     try:
         with db.connect() as con:
             offer, facts, ident = offer_of(con, app_id), db.facts(con), db.identity(con)
@@ -489,6 +495,7 @@ def checker_report(app_id: str, report: str) -> dict:
     added, absent = list(dict.fromkeys(added)), [w for w in dict.fromkeys(absent) if w not in added]
     with db.connect() as con:
         if added:
+            con.execute("BEGIN IMMEDIATE")  # relire et réécrire sans perdre les mots d'un autre dossier
             words = db.get_setting(con, "mots_rapport", {})
             words[app_id] = list(dict.fromkeys(words.get(app_id, []) + added))
             db.put_setting(con, "mots_rapport", words)
@@ -523,6 +530,7 @@ atelier.HANDLERS.update(
     entretien=lambda t: interview(t["subject"]),
     cv=lambda t: cvimport.run(_cv_texts.pop(t["id"])),
     discussion=discussion.run,
+    agents=agents.run,
     texte=lambda t: written(t["request"]),
     rapport=lambda t: checker_report(t["subject"], t["request"]["rapport"]),
     libre=free_request)
