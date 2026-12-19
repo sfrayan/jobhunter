@@ -174,12 +174,14 @@ def _stream(url: str, body: dict, call: "atelier.Call") -> tuple[str, list]:
                                   if m.get("name", "").removesuffix(":latest") == body["model"].removesuffix(":latest")])
     body = {**body, "options": {**body["options"], "num_ctx": ctx}}
     text, calls = [], []
-    with httpx.stream("POST", f"{url}/api/chat", json=body, timeout=httpx.Timeout(900, connect=5)) as r:
+    # X-Priorite : lue par un relais qui partage l'IA entre plusieurs programmes (0 = le plus urgent), ignorée par Ollama.
+    with httpx.stream("POST", f"{url}/api/chat", json=body, headers={"X-Priorite": "3"}, timeout=httpx.Timeout(900, connect=5)) as r:
         if r.status_code == 400 and "think" in body and "think" in r.read().decode("utf-8", "replace"):
             retry = True  # modèle sans mode de raisonnement
         else:
             retry = False
             r.raise_for_status()
+            call.served = r.headers.get("X-Cluster-Serveur", "").replace("relais", "")[:60]
             for line in r.iter_lines():
                 d = json.loads(line)
                 if d.get("error"):

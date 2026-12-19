@@ -10,7 +10,7 @@ import json
 import re
 from collections import Counter
 
-from . import atelier, db, documents, llm
+from . import atelier, config, db, documents, llm
 from .text import facts_text, has, norm, tech_terms
 
 STEPS = 6
@@ -209,11 +209,13 @@ def run(task: dict) -> dict:
 def state(chat: str, after: int) -> dict:
     with db.connect() as con:
         rows = [dict(r) for r in con.execute("SELECT id,at,role,text,detail FROM chat_messages WHERE chat_id=? AND id>? ORDER BY id", (chat, after))]
-        t = con.execute("SELECT id,status FROM tasks WHERE kind='discussion' AND subject=? ORDER BY id DESC LIMIT 1", (chat,)).fetchone()
+        t = con.execute("SELECT id,status,kind FROM tasks WHERE kind IN ('discussion','agents') AND subject=? ORDER BY id DESC LIMIT 1", (chat,)).fetchone()
     for r in rows:
         r["detail"] = json.loads(r["detail"])
-    busy, live = bool(t and t["status"] in ("attente", "en_cours")), atelier.LIVE
-    mine = busy and live and live.task == t["id"]
+    busy = bool(t and t["status"] in ("attente", "en_cours"))
+    mine = atelier.live(t["id"]) if busy else None
+    wait = ("Votre question attend la fin des tâches en cours." if t["status"] == "attente" and atelier.LIVES
+            else f"{config.AGENTS_NOM[:1].upper()}{config.AGENTS_NOM[1:]} y travaillent, cela peut prendre quelques minutes." if t["kind"] == "agents"
+            else "L'IA démarre.") if busy and not mine else ""
     return {"messages": rows, "occupe": busy, "tache": t["id"] if busy else "",
-            "direct": live.snapshot() if mine else None,
-            "attente": "" if not busy or mine else "Votre question attend la fin de la tâche en cours." if live else "L'IA démarre."}
+            "direct": mine.snapshot() if mine else None, "attente": wait}

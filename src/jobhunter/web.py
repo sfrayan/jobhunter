@@ -295,8 +295,9 @@ def home(request: Request, lien: str = "", s: dict = Depends(session)):
 
 @app.get("/ia")
 def ai_status(_: dict = Depends(session)):
-    if live := atelier.LIVE:
-        return {"ok": True, "actif": True, "texte": f"{live.machine} : {live.agent} au travail"}
+    if live := atelier.live():
+        n = len(atelier.LIVES)
+        return {"ok": True, "actif": True, "texte": f"{live.machine} : " + (f"{n} réponses en même temps" if n > 1 else f"{live.agent} au travail")}
     try:
         url, model = llm.pick_backend()
         lock = ". Atomic Chat attend sa clé : %USERPROFILE%\\.jobhunter\\data\\atomic.cle" if atelier.atomic_locked(config.ATOMIC[0]) else ""
@@ -1016,7 +1017,8 @@ def chat_page(request: Request, chat: str = "", nouvelle: int = 0, s: dict = Dep
             raise HTTPException(404)
     if not chat and chats and not nouvelle:
         return go(f"/discuter/{chats[0]['id']}")
-    return page(request, "discuter.html", s, chat=chat, discussions=chats, idees=IDEAS)
+    return page(request, "discuter.html", s, chat=chat, discussions=chats, idees=IDEAS,
+                agents=config.AGENTS_NOM if config.AGENTS_SSH else "")
 
 
 @app.get("/discuter/{chat}/etat")
@@ -1032,7 +1034,8 @@ def talk(f: FormData = Depends(form)):
     if chat and discussion.state(chat, 1 << 60)["occupe"]:
         return go(f"/discuter/{chat}", "Attendez la fin de la réponse, ou arrêtez-la.", True)
     chat = discussion.open_chat(text, chat)
-    pipeline.entrust("discussion", "Discussion : " + " ".join(text.split())[:100], chat)
+    to_agents = bool(config.AGENTS_SSH) and f.get("a") == "agents"
+    pipeline.entrust("agents" if to_agents else "discussion", "Discussion : " + " ".join(text.split())[:100], chat)
     return go(f"/discuter/{chat}")
 
 

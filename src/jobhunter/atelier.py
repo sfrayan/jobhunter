@@ -25,7 +25,20 @@ KEEP_CALLS = 400
 
 _here = threading.local()
 _stop: set[str] = set()
-LIVE: "Call | None" = None
+LIVES: list["Call"] = []  # appels à l'IA en cours, du plus ancien au plus récent
+_sujets: dict[str, threading.RLock] = {}
+_sujets_lock = threading.Lock()
+
+
+def live(task: str | None = None) -> "Call | None":
+    """L'appel en cours le plus ancien, ou celui de cette tâche."""
+    return next((c for c in list(LIVES) if task is None or c.task == task), None)
+
+
+def seul(sujet: str) -> threading.RLock:
+    """Verrou d'une offre ou d'un dossier : plusieurs tâches avancent ensemble, mais jamais deux sur le même."""
+    with _sujets_lock:
+        return _sujets.setdefault(sujet, threading.RLock())
 
 
 class Stopped(RuntimeError):
@@ -53,8 +66,9 @@ def run(tid: str) -> None:
     with inside(tid):
         status, error, result = "finie", None, None
         try:
-            check_stop()
-            result = HANDLERS[task["kind"]](task)
+            with seul(task["subject"] or tid):
+                check_stop()
+                result = HANDLERS[task["kind"]](task)
         except Stopped as e:
             status, error = "arretee", str(e)
         except Exception as e:  # le fil de travail ne doit jamais mourir en silence
@@ -121,11 +135,11 @@ class Call:
         self.raw = raw  # texte libre, et non du JSON
         self.machine, self.task = config.machine(url), getattr(_here, "task", None)
         self.start, self.first, self.pieces, self.n = time.time(), 0.0, [], 0
+        self.served = ""  # qui a répondu derrière un relais, s'il le dit
         check_stop()
 
     def __enter__(self):
-        global LIVE
-        LIVE = self
+        LIVES.append(self)
         return self
 
     def add(self, piece: str) -> None:
@@ -137,7 +151,7 @@ class Call:
     def snapshot(self) -> dict:
         now, text = time.time(), "".join(self.pieces)
         wrote = now - self.first if self.first else 0
-        return {"agent": self.agent, "quoi": self.doing, "machine": self.machine, "modele": self.model, "tache": self.task,
+        return {"agent": self.agent, "quoi": self.doing, "machine": self.machine, "servi": self.served, "modele": self.model, "tache": self.task,
                 "texte": (text if self.raw else readable(text))[-6000:], "jetons": self.n, "secondes": round(now - self.start),
                 "vitesse": round(self.n / wrote) if wrote > .5 else 0}
 
@@ -145,8 +159,7 @@ class Call:
         self.stats = stats
 
     def __exit__(self, kind, error, _):
-        global LIVE
-        LIVE = None
+        LIVES.remove(self)
         s = getattr(self, "stats", {})
         eval_s = s.get("eval_duration", 0) / 1e9
         with db.connect() as con:
@@ -251,7 +264,7 @@ def day_start() -> str:
 
 
 def state(after: int = 0) -> dict:
-    live = LIVE
+    calls = list(LIVES)
     with db.connect() as con:
         tasks = [dict(r) for r in con.execute(
             "SELECT id,kind,title,author,status,error,created,started,ended FROM tasks "
@@ -266,8 +279,8 @@ def state(after: int = 0) -> dict:
                            "WHERE a.state IN ('sur_site','a_terminer') ORDER BY a.state='sur_site' DESC LIMIT 1").fetchone()
     for m in msgs:
         m["genre"] = AGENTS.get(m["sender"], ("personne",))[0]
-    direct = live.snapshot() if live else None
+    direct = calls[0].snapshot() if calls else None
     if direct:
         direct["titre"] = next((t["title"] for t in tasks if t["id"] == direct["tache"]), "")
-    return {"machines": machines(), "direct": direct, "taches": tasks, "messages": msgs, "jour": today,
+    return {"machines": machines(), "direct": direct, "autres": [{"agent": c.agent, "quoi": c.doing, "servi": c.served} for c in calls[1:]], "taches": tasks, "messages": msgs, "jour": today,
             "site": {"entreprise": json.loads(site["extracted"])["entreprise"], "etat": site["state"]} if site else None}

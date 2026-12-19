@@ -70,6 +70,14 @@ def machine(url: str) -> str:
 
 
 NUM_CTX = 16384  # le même partout : en changer oblige Ollama à recharger le modèle
+# Demandes envoyées à l'IA en même temps. 1 pour une seule carte graphique ; plus si l'IA sait en servir plusieurs à la fois
+# (llama.cpp avec plusieurs places, plusieurs PC derrière un relais…).
+PARALLELE = min(16, max(1, int(env("JOBHUNTER_IA_PARALLELE", "1") or 1)))
+# Facultatif : des agents Hermes sur un autre PC, joints par SSH (nom d'hôte SSH, clé déjà en place). On peut alors leur
+# poser une question depuis la page Discuter. L'agent qui reçoit la question peut la partager avec les autres.
+AGENTS_SSH = env("JOBHUNTER_AGENTS_SSH", "").strip()
+AGENTS_NOM = env("JOBHUNTER_AGENTS_NOM", "") or "les agents Hermes"
+AGENTS_PROFIL = env("JOBHUNTER_AGENTS_PROFIL", "") or "default"
 KEEP_ALIVE = "15m"  # un gros modèle met près d'une minute à se charger
 
 APPROVAL_TTL_SECONDS = 300

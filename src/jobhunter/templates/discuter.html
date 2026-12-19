@@ -4,6 +4,7 @@
 <ol class="propos" id="propos" aria-live="polite">{% if not chat %}<li class="idees"><p>Par exemple :</p>{% for q in idees %}<button type="button" class="idee">{{ q }}</button>{% endfor %}</li>{% endif %}</ol>
 <form method="post" action="/discuter" id="parler"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="discussion" value="{{ chat }}">
 <label for="message">Votre message</label><textarea id="message" name="message" rows="3" required maxlength="4000" autofocus></textarea>
+{% if agents %}<label>À qui<select name="a"><option value="">L'assistant de Job Hunter (rapide)</option><option value="agents">{{ agents[0] | upper }}{{ agents[1:] }} (plus long, avec leurs outils)</option></select></label>{% endif %}
 <div class="envoi"><span class="soft">Entrée pour envoyer, Maj+Entrée pour aller à la ligne</span><button type="button" id="stop" hidden>Arrêter</button><button class="main" id="envoyer">Envoyer</button></div></form></section>
 <aside>{% if chat %}<a class="bouton large" href="/discuter?nouvelle=1">Nouvelle discussion</a>{% endif %}
 {% if discussions %}<section class="panneau"><h2>Discussions</h2><ul class="taches">{% for d in discussions %}<li><a href="/discuter/{{ d.id }}" {{ 'aria-current="page"' | safe if d.id == chat }}>{{ d.title }}</a><span class="soft">{{ d.created | heure }}</span></li>{% endfor %}</ul></section>{% endif %}
